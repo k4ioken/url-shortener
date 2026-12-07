@@ -1,0 +1,42 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background-color: rgba(var(--bg-rgb), 0.8);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  animation: fade-in 180ms var(--ease-out) both;
+}
+
+.modal {
+  width: 100%;
+  max-width: 600px;
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 16px;
+  outline: none;
+  box-shadow: 0 0 0 1px rgba(var(--fg-rgb), 0.1), 0 24px 48px rgba(var(--shadow-rgb), 0.5);
+  animation: modal-in 220ms var(--ease-out) both;
+}
+
+.closing {
+  animation: fade-out 160ms var(--ease-out) forwards;
+}
+
+.closing .modal {
+  animation: modal-out 160ms var(--ease-out) forwards;
+}
+
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes modal-out {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateY(6px) scale(0.98); }
+}

@@ -1,0 +1,25 @@
+import { Router } from "express"
+import {
+  createShortUrl,
+  redirectToOriginalUrl,
+  getAnalyticsByShortCode,
+  getClickLog,
+  exportClicksCsv,
+  getAllUrls,
+  deleteUrl
+} from "../controllers/url.controller"
+import { createRateLimiter } from "../middlewares/rateLimiter"
+import { requireAuth } from "../middlewares/requireAuth"
+
+const router = Router()
+
+// Apply specific rate limits per route
+router.post("/shorten", requireAuth, createRateLimiter(10, 60), createShortUrl)
+router.get("/analytics/:shortCode", requireAuth, createRateLimiter(30, 60), getAnalyticsByShortCode)
+router.get("/analytics/:shortCode/clicks", requireAuth, createRateLimiter(60, 60), getClickLog)
+router.get("/analytics/:shortCode/export.csv", requireAuth, createRateLimiter(10, 60), exportClicksCsv)
+router.get("/urls", requireAuth, createRateLimiter(20, 60), getAllUrls)
+router.delete("/urls/:id", requireAuth, createRateLimiter(30, 60), deleteUrl)
+router.get("/:shortCode", createRateLimiter(60, 60), redirectToOriginalUrl)
+
+export default router

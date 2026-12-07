@@ -1,0 +1,83 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: clamp(2rem, 6vw, 4rem) 0 5rem;
+}
+
+.title {
+  font-size: clamp(2.25rem, 5vw, 3.25rem);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.5rem;
+  border-radius: 16px;
+}
+
+.h2 {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+}
+
+.label {
+  margin-bottom: 0.45rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.fieldError {
+  margin-top: 0.4rem;
+  font-size: 0.78rem;
+  color: var(--rose-text);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.danger {
+  border-color: rgba(var(--rose-rgb), 0.4);
+}
+
+.spin {
+  animation: spin 800ms linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.modal {
+  max-width: 26rem;
+}
+
+.modalTitle {
+  margin: 0.75rem 0 0.5rem;
+  font-size: 1.75rem;
+}
+
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}

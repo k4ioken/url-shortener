@@ -1,0 +1,111 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+}
+
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: end;
+  padding: 1.25rem 1.25rem 2rem; /* extra bottom room for inline errors */
+  background: rgba(var(--raised-rgb), 0.8);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(var(--shadow-rgb), 0.4);
+}
+
+.formGroup {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.inputWrap {
+  position: relative;
+}
+
+.inputIcon {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--sage);
+  pointer-events: none;
+}
+
+/* higher specificity than the global .input padding shorthand */
+.inputWrap .pl {
+  padding-left: 2.75rem;
+}
+
+.submitBtn {
+  min-height: 3rem;
+  padding: 0 1.75rem;
+  font-size: 0.95rem;
+}
+
+.error {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--signal-purple);
+  border-radius: 10px;
+  background-color: rgba(137, 103, 164, 0.1);
+  font-size: 0.875rem;
+  font-family: var(--font-mono);
+}
+
+.successCard {
+  border-color: rgba(148, 169, 191, 0.4);
+}
+
+.successContent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.resultLink {
+  color: var(--signal-cyan);
+  font-size: 1.125rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 760px) {
+  .form {
+    grid-template-columns: 1fr;
+    padding-bottom: 1.25rem;
+  }
+  /* stacked layout: let the error take its own space instead of overlaying the next field */
+  .fieldError {
+    position: static;
+    white-space: normal;
+  }
+  .submitBtn {
+    width: 100%;
+  }
+}
+
+/* Overlays the reserved space under the input, so showing it never shifts the layout */
+.fieldError {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 0.4rem;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--rose-text);
+}
+
+.inputWrap .invalid,
+.invalid {
+  border-color: var(--rose);
+  box-shadow: 0 0 0 3px rgba(var(--rose-rgb), 0.18);
+}

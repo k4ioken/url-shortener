@@ -1,0 +1,68 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3rem, 7vw, 5.5rem);
+  padding-bottom: 6rem;
+}
+
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-top: clamp(3rem, 9vw, 7rem);
+  isolation: isolate;
+}
+
+/* soft atmospheric purple glow behind the hero */
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: -4rem 0 auto 0;
+  height: 28rem;
+  margin: 0 auto;
+  max-width: 60rem;
+  background: radial-gradient(ellipse at 50% 0%, rgba(137, 103, 164, 0.28), transparent 65%);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: rgba(var(--raised-rgb), 0.7);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mineral);
+  margin-bottom: 1.75rem;
+}
+
+.title {
+  max-width: 14ch;
+  margin-bottom: 1.25rem;
+  font-size: clamp(2.75rem, 8vw, 5.25rem);
+}
+
+.title em {
+  color: var(--signal-purple);
+}
+
+.lead {
+  max-width: 34rem;
+  margin-bottom: 2.5rem;
+  color: var(--mineral);
+  font-size: 1.05rem;
+}
+
+.formWrap {
+  width: 100%;
+  max-width: 56rem;
+  text-align: left;
+}

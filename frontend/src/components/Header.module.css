@@ -1,0 +1,82 @@
+.header {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 72px;
+  background-color: rgba(var(--bg-rgb), 0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--rule);
+}
+
+.container {
+  width: 100%;
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.logoSection {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.logo {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  letter-spacing: 0.1em;
+  color: var(--clean-white);
+  text-transform: uppercase;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+}
+
+.link {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--mineral);
+}
+
+.link:hover {
+  color: var(--clean-white);
+}
+
+.link:focus-visible {
+  outline: 1px solid var(--signal-purple);
+  outline-offset: 4px;
+}
+
+.signin {
+  color: var(--clean-white);
+}
+
+.user {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  color: var(--mineral);
+}
+
+@media (max-width: 640px) {
+  .user {
+    display: none;
+  }
+  .link {
+    display: none;
+  }
+}

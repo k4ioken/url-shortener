@@ -1,0 +1,43 @@
+.inline {
+  display: inline-flex;
+}
+
+.block {
+  display: block;
+  min-width: 0;
+}
+
+.tip {
+  position: fixed;
+  z-index: 3000;
+  max-width: min(22rem, calc(100vw - 16px));
+  padding: 0.45rem 0.7rem;
+  background: rgba(var(--raised2-rgb), 0.96);
+  border: 1px solid var(--rule-hover);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(var(--shadow-rgb), 0.5);
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--clean-white);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px) scale(0.97);
+  transform-origin: bottom center;
+}
+
+.below {
+  transform: translateY(-4px) scale(0.97);
+  transform-origin: top center;
+}
+
+.visible {
+  opacity: 1;
+  transform: none;
+  transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .visible { transition: none; }
+}

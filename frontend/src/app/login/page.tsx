@@ -1,0 +1,12 @@
+import LoginForm from "./LoginForm";
+
+export const metadata = { title: "Sign in | Linkly" };
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string }>;
+}) {
+  const { mode } = await searchParams;
+  return <LoginForm initialMode={mode === "signup" ? "signup" : "signin"} />;
+}
