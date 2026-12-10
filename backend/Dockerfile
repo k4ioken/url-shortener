@@ -1,12 +1,14 @@
-FROM node:20
+FROM node:20-slim
 
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 
 COPY . .
+RUN npm run build && npm prune --omit=dev
 
+ENV NODE_ENV=production
 EXPOSE 5000
 
-CMD ["npm", "run", "dev"]
+CMD ["node", "dist/index.js"]

@@ -1,5 +1,5 @@
 import { Queue } from "bullmq"
-import { queueConnection, isQueueReady } from "../config/redis"
+import { queueConnection, isQueueReady, redisEnabled } from "../config/redis"
 import { logClickService } from "../services/url.service"
 
 export type ClickJob = {
@@ -9,10 +9,9 @@ export type ClickJob = {
   referrer: string | null
 }
 
-const clickQueue = new Queue("clickQueue", {
-  connection: queueConnection,
-})
-clickQueue.on("error", () => {}) // reported once by config/redis
+// Not created without Redis: BullMQ would open the connection itself
+const clickQueue = redisEnabled ? new Queue("clickQueue", { connection: queueConnection }) : null
+clickQueue?.on("error", () => {}) // reported once by config/redis
 
 const logDirect = (click: ClickJob) =>
   logClickService(click.urlId, click.ip ?? undefined, click.userAgent ?? undefined, click.referrer ?? undefined).catch(
@@ -24,7 +23,7 @@ const logDirect = (click: ClickJob) =>
  * is up and writes straight to Postgres when it isn't, so clicks aren't lost.
  */
 export const recordClick = (click: ClickJob) => {
-  if (!isQueueReady()) {
+  if (!clickQueue || !isQueueReady()) {
     void logDirect(click)
     return
   }

@@ -5,7 +5,7 @@ import urlRoutes from "./routes/url.routes"
 import authRoutes from "./routes/auth.routes"
 import devRoutes from "./routes/dev.routes"
 import pool from "./config/db"
-import redis from "./config/redis"
+import redis, { redisEnabled } from "./config/redis"
 
 const app = express()
 
@@ -47,10 +47,14 @@ const check = async (fn: () => Promise<unknown>) => {
   }
 }
 
-// 200 "ok" when everything is up, 200 "degraded" when only Redis is down (the app
-// keeps working without it), 503 "down" when Postgres is unreachable.
+// 200 "ok" when everything is up (or Redis isn't configured), 200 "degraded" when
+// only Redis is down (the app keeps working without it), 503 "down" when Postgres is
+// unreachable.
 app.get("/health", async (req, res) => {
-  const [database, cache] = await Promise.all([check(() => pool.query("SELECT 1")), check(() => redis.ping())])
+  const [database, cache] = await Promise.all([
+    check(() => pool.query("SELECT 1")),
+    redisEnabled ? check(() => redis.ping()) : Promise.resolve({ status: "disabled" as const }),
+  ])
   const status = database.status === "down" ? "down" : cache.status === "down" ? "degraded" : "ok"
   res
     .status(status === "down" ? 503 : 200)

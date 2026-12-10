@@ -116,8 +116,12 @@ MAIL_FROM=Linkly <no-reply@yourdomain.com>
 Notes:
 
 - Set DATABASE_SSL=true when using managed PostgreSQL providers that require TLS (for example Neon).
+- Redis is optional. REDIS_URL (e.g. rediss://default:PASSWORD@HOST:6379 for a hosted provider; rediss:// enables TLS) takes precedence over REDIS_HOST/REDIS_PORT. In production Redis is off unless one of them is set, and REDIS_DISABLED=true turns it off anywhere. Without Redis there is no redirect cache, rate limits are in-memory, and clicks are written straight to Postgres.
 - For Docker-to-host Redis on Windows, REDIS_HOST is usually host.docker.internal.
 - For Docker Compose Redis service, REDIS_HOST should be redis.
+- BASE_URL is the public address short links are built from (the backend's own URL in production).
+- CORS_ORIGIN and FRONTEND_URL should be the frontend's public URL in production. The frontend proxies /api/* to the backend through API_URL (set on the frontend), so the auth cookie stays on the frontend's domain.
+- TRUST_PROXY tells Express which proxies may set X-Forwarded-For: 1 (one hop) behind a platform load balancer such as Render.
 - FRONTEND_URL is used to build the links in verification and password-reset emails.
 - Without SMTP_HOST (and outside production), emails are also shown in the dev inbox at http://localhost:3000/dev/mail. It only answers requests from the same machine; set DEV_MAILBOX=false to turn it off.
 - SMTP_SECURE=true (or port 465) uses implicit TLS; port 587 upgrades with STARTTLS.

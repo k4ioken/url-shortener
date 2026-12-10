@@ -1,4 +1,4 @@
-import redis, { isRedisReady } from "../config/redis"
+import redis, { isRedisReady, redisEnabled } from "../config/redis"
 
 /** expires_at: epoch ms, or null for links that never expire. */
 export type CachedUrl = { id: number; original_url: string; expires_at: number | null }
@@ -50,7 +50,7 @@ export const setCachedUrl = async (shortCode: string, value: CachedUrl) => {
 
 /** Drops cached redirects. Never throws; retries after a reconnect if Redis is down. */
 export const invalidateUrls = async (shortCodes: string[]) => {
-  if (!shortCodes.length) return
+  if (!shortCodes.length || !redisEnabled) return
   try {
     if (!isRedisReady()) throw new Error("Redis not ready")
     await redis.del(...shortCodes.map(key))
