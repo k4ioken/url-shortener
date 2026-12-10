@@ -12,11 +12,24 @@ async function request(path: string, init?: RequestInit, fallbackError = 'Reques
     },
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || fallbackError);
+  if (!res.ok) {
+    const header = Number(res.headers.get('Retry-After'));
+    const retryAfter = typeof data.retryAfter === 'number' ? data.retryAfter : Number.isFinite(header) && header > 0 ? header : undefined;
+    throw new ApiError(data.message || fallbackError, res.status, data.code, retryAfter);
+  }
   return data;
 }
 
-export type User = { id: number; email: string; name: string | null; hasPassword?: boolean };
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string, readonly retryAfter?: number) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export const isUnverifiedError = (err: unknown) => err instanceof ApiError && err.code === 'EMAIL_NOT_VERIFIED';
+
+export type User = { id: number; email: string; name: string | null; hasPassword?: boolean; emailVerified?: boolean };
 
 // --- auth
 export const registerUser = (email: string, password: string, name?: string): Promise<{ user: User }> =>
@@ -46,6 +59,18 @@ export const forgotPassword = (email: string) =>
 
 export const resetPassword = (token: string, password: string): Promise<{ user: User }> =>
   request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) }, 'Failed to reset password');
+
+export const verifyEmail = (token: string): Promise<{ user: User }> =>
+  request('/auth/verify-email', { method: 'POST', body: JSON.stringify({ token }) }, 'Failed to confirm email');
+
+export const resendVerification = (): Promise<{ message: string }> =>
+  request('/auth/resend-verification', { method: 'POST' }, 'Failed to send confirmation email');
+
+// --- dev inbox (only answers locally when the backend has no SMTP server configured)
+export type DevMail = { id: number; to: string; subject: string; text: string; html: string; sentAt: string };
+
+export const getDevMail = (): Promise<{ data: DevMail[] }> =>
+  request('/dev/mail', { cache: 'no-store' }, 'Dev inbox unavailable');
 
 // --- links
 export const shortenUrl = (originalUrl: string, customAlias?: string, expiresAt?: string | null) =>

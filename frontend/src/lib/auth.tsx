@@ -6,7 +6,7 @@ import { getCurrentUser, logoutUser, type User } from "./api";
 type AuthContextValue = {
   user: User | null;
   loading: boolean;
-  setUser: (user: User | null) => void;
+  setUser: React.Dispatch<React.SetStateAction<User | null>>;
   logout: () => Promise<void>;
 };
 

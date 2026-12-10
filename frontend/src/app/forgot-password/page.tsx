@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Mail, Loader2, MailCheck, ArrowLeft } from "lucide-react";
 import { forgotPassword } from "../../lib/api";
+import { useDevInbox } from "../../lib/useDevInbox";
 import { useToast } from "../../components/Toast";
 import styles from "../login/login.module.css";
 
@@ -13,6 +14,7 @@ export default function ForgotPasswordPage() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
+  const devInbox = useDevInbox(sent);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,6 +45,11 @@ export default function ForgotPasswordPage() {
               If an account exists for <strong>{email.trim()}</strong>, we&apos;ve sent a link to reset your password.
               It expires in 1 hour.
             </p>
+            {devInbox && (
+              <p className="muted">
+                No email server is set up, so emails go to the <Link href="/dev/mail">dev inbox</Link>.
+              </p>
+            )}
             <Link href="/login" className="btn-secondary">Back to sign in</Link>
           </div>
         ) : (

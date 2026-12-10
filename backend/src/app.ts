@@ -3,6 +3,7 @@ import cors from "cors"
 import helmet from "helmet"
 import urlRoutes from "./routes/url.routes"
 import authRoutes from "./routes/auth.routes"
+import devRoutes from "./routes/dev.routes"
 import pool from "./config/db"
 import redis from "./config/redis"
 
@@ -58,6 +59,7 @@ app.get("/health", async (req, res) => {
 })
 
 app.use("/auth", authRoutes)
+app.use("/dev", devRoutes)
 app.use("/", urlRoutes)
 
 export default app

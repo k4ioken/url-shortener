@@ -82,7 +82,7 @@ export default function LoginForm({ initialMode = "signin" }: { initialMode?: Mo
     try {
       if (isSignup) {
         const data = await registerUser(email, password, name.trim() || undefined);
-        finish(data.user, `Account created. Welcome${data.user.name ? `, ${data.user.name}` : ""}!`);
+        finish(data.user, "Account created. Check your inbox to confirm your email.");
       } else {
         const data = await loginUser(email, password);
         finish(data.user, `Welcome back${data.user.name ? `, ${data.user.name}` : ""}!`);

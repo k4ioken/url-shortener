@@ -3,6 +3,7 @@
 import { useState } from "react";
 import ShortenForm from "./ShortenForm";
 import UrlList from "./UrlList";
+import VerifyBanner from "./VerifyBanner";
 import styles from "../app/page.module.css";
 
 export default function Dashboard() {
@@ -21,6 +22,7 @@ export default function Dashboard() {
           Create trackable short links and watch every click arrive in real time.
         </p>
         <div className={styles.formWrap}>
+          <VerifyBanner />
           <ShortenForm onShortened={() => setRefreshTrigger((n) => n + 1)} />
         </div>
       </section>

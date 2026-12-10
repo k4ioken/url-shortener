@@ -102,6 +102,15 @@ PORT=5000
 JWT_SECRET=your_jwt_secret_key
 REDIS_HOST=127.0.0.1
 REDIS_PORT=6379
+
+# Email (optional; without SMTP_HOST, emails are printed to the console)
+FRONTEND_URL=http://localhost:3000
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=apikey
+SMTP_PASS=your_smtp_password
+MAIL_FROM=Linkly <no-reply@yourdomain.com>
 ```
 
 Notes:
@@ -109,6 +118,10 @@ Notes:
 - Set DATABASE_SSL=true when using managed PostgreSQL providers that require TLS (for example Neon).
 - For Docker-to-host Redis on Windows, REDIS_HOST is usually host.docker.internal.
 - For Docker Compose Redis service, REDIS_HOST should be redis.
+- FRONTEND_URL is used to build the links in verification and password-reset emails.
+- Without SMTP_HOST (and outside production), emails are also shown in the dev inbox at http://localhost:3000/dev/mail. It only answers requests from the same machine; set DEV_MAILBOX=false to turn it off.
+- SMTP_SECURE=true (or port 465) uses implicit TLS; port 587 upgrades with STARTTLS.
+- New accounts must confirm their email before creating or editing links. Accounts that existed before verification was added are treated as confirmed.
 
 ## Local Development
 

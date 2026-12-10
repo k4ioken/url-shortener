@@ -2,12 +2,32 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, TriangleAlert } from "lucide-react";
+import { Loader2, MailCheck, MailWarning, TriangleAlert } from "lucide-react";
 import { updateProfile, changePassword, deleteAccount, getCurrentUser } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { useToast } from "../../components/Toast";
 import Modal from "../../components/Modal";
+import { useResendVerification } from "../../lib/useResendVerification";
 import styles from "./settings.module.css";
+
+function EmailStatus({ verified }: { verified: boolean }) {
+  const { sending, cooldown, send } = useResendVerification();
+  if (verified) {
+    return (
+      <span className={`${styles.emailStatus} ${styles.verified}`}>
+        <MailCheck size={14} aria-hidden="true" /> Confirmed
+      </span>
+    );
+  }
+  return (
+    <span className={`${styles.emailStatus} ${styles.unverified}`}>
+      <MailWarning size={14} aria-hidden="true" /> Not confirmed yet.
+      <button type="button" className={styles.linkBtn} onClick={send} disabled={sending || cooldown > 0}>
+        {cooldown > 0 ? `Resend in ${cooldown}s` : sending ? "Sending…" : "Resend confirmation email"}
+      </button>
+    </span>
+  );
+}
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -114,6 +134,7 @@ export default function SettingsPage() {
           <div className={styles.field}>
             <label htmlFor="email" className={styles.label}>Email</label>
             <input id="email" className="input" value={user.email} readOnly disabled />
+            <EmailStatus verified={user.emailVerified !== false} />
           </div>
           <div className={styles.field}>
             <label htmlFor="name" className={styles.label}>Name</label>

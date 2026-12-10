@@ -54,6 +54,23 @@ export const initDb = async () => {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_expires TIMESTAMP;
     `);
 
+    // Email verification. When the column is first added, accounts that already exist
+    // are treated as verified so they keep working; only new sign-ups need to confirm.
+    const hasVerified = await pool.query(
+      `SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'email_verified_at'`
+    );
+    if (hasVerified.rowCount === 0) {
+      await pool.query(`
+        ALTER TABLE users ADD COLUMN email_verified_at TIMESTAMP;
+        UPDATE users SET email_verified_at = COALESCE(created_at, NOW() AT TIME ZONE 'UTC');
+      `);
+    }
+    await pool.query(`
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS verify_token_hash TEXT;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS verify_expires TIMESTAMP;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS verify_sent_at TIMESTAMP;
+    `);
+
     // Link ownership (existing rows stay unowned and are hidden from every user)
     await pool.query(`
       ALTER TABLE urls ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id) ON DELETE CASCADE;

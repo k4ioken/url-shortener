@@ -9,7 +9,12 @@ import {
   deleteUserService,
   createPasswordResetService,
   resetPasswordService,
+  createVerificationService,
+  verifyEmailService,
+  getUserEmailService,
 } from "../services/auth.service"
+import { sendMailInBackground } from "../config/mailer"
+import { frontendUrl, verificationEmail, passwordResetEmail, passwordChangedEmail } from "../utils/emails"
 import { invalidateUrls } from "../utils/cache"
 import { setAuthCookie, clearAuthCookie, readCookie, verifyToken, COOKIE_NAME } from "../utils/authToken"
 
@@ -19,6 +24,18 @@ const normalizeEmail = (value: unknown): string | null => {
   if (typeof value !== "string") return null
   const email = value.trim().toLowerCase()
   return email.length <= 254 && EMAIL_REGEX.test(email) ? email : null
+}
+
+// Best effort: the account exists either way, and the user can resend from the app
+const sendVerification = async (userId: number) => {
+  try {
+    const { token, email } = await createVerificationService(userId)
+    sendMailInBackground(verificationEmail(email, `${frontendUrl()}/verify-email?token=${token}`), "verification")
+  } catch (error: any) {
+    if (error.message !== "TOO_SOON" && error.message !== "ALREADY_VERIFIED") {
+      console.error("Error creating verification token:", error)
+    }
+  }
 }
 
 export const register = async (req: Request, res: Response) => {
@@ -39,6 +56,7 @@ export const register = async (req: Request, res: Response) => {
 
     const user = await registerUserService(email, password, name?.trim())
     setAuthCookie(res, user.id)
+    await sendVerification(user.id)
     return res.status(201).json({ message: "Account created", user })
   } catch (error: any) {
     if (error.message === "EMAIL_IN_USE") {
@@ -136,6 +154,8 @@ export const changePassword = async (req: Request, res: Response) => {
       return res.status(400).json({ message: "New password must be 8-72 characters" })
     }
     await changePasswordService(res.locals.userId, currentPassword, newPassword)
+    const email = await getUserEmailService(res.locals.userId)
+    if (email) sendMailInBackground(passwordChangedEmail(email), "password-changed notice")
     return res.status(200).json({ message: "Password updated" })
   } catch (error: any) {
     if (error.message === "INVALID_CREDENTIALS") {
@@ -175,11 +195,8 @@ export const forgotPassword = async (req: Request, res: Response) => {
 
     const token = await createPasswordResetService(email)
     if (token) {
-      const frontend = (process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/+$/, "")
-      const link = `${frontend}/reset-password?token=${token}`
-      // No email provider is configured yet: the link is logged for development.
-      // Replace this with a real mailer before going to production.
-      console.log(`[password-reset] ${email}: ${link}`)
+      // Sent in the background so the response time is the same whether or not the account exists
+      sendMailInBackground(passwordResetEmail(email, `${frontendUrl()}/reset-password?token=${token}`), "password reset")
     }
 
     // Same response whether or not the account exists
@@ -201,12 +218,51 @@ export const resetPassword = async (req: Request, res: Response) => {
     }
     const user = await resetPasswordService(token, password)
     setAuthCookie(res, user.id)
+    sendMailInBackground(passwordChangedEmail(user.email), "password-changed notice")
     return res.status(200).json({ message: "Password updated", user })
   } catch (error: any) {
     if (error.message === "INVALID_TOKEN") {
       return res.status(400).json({ message: "This reset link is invalid or has expired" })
     }
     console.error("Error resetting password:", error)
+    return res.status(500).json({ message: "Internal server error" })
+  }
+}
+
+export const verifyEmail = async (req: Request, res: Response) => {
+  try {
+    const token = req.body?.token
+    if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) {
+      return res.status(400).json({ message: "This verification link is invalid or has expired" })
+    }
+    const user = await verifyEmailService(token)
+    return res.status(200).json({ message: "Email confirmed", user })
+  } catch (error: any) {
+    if (error.message === "INVALID_TOKEN") {
+      return res.status(400).json({ message: "This verification link is invalid or has expired" })
+    }
+    console.error("Error verifying email:", error)
+    return res.status(500).json({ message: "Internal server error" })
+  }
+}
+
+export const resendVerification = async (_req: Request, res: Response) => {
+  try {
+    const { token, email } = await createVerificationService(res.locals.userId)
+    sendMailInBackground(verificationEmail(email, `${frontendUrl()}/verify-email?token=${token}`), "verification")
+    return res.status(200).json({ message: `We sent a new link to ${email}` })
+  } catch (error: any) {
+    if (error.message === "ALREADY_VERIFIED") {
+      return res.status(409).json({ message: "Your email is already confirmed" })
+    }
+    if (error.message === "TOO_SOON") {
+      res.setHeader("Retry-After", error.retryAfter)
+      return res.status(429).json({ message: `Please wait ${error.retryAfter}s before requesting another link`, retryAfter: error.retryAfter })
+    }
+    if (error.message === "NOT_FOUND") {
+      return res.status(404).json({ message: "Account not found" })
+    }
+    console.error("Error resending verification:", error)
     return res.status(500).json({ message: "Internal server error" })
   }
 }

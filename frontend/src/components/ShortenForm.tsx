@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import styles from "./ShortenForm.module.css";
-import { shortenUrl } from "../lib/api";
+import { isUnverifiedError, shortenUrl } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { Link2, Copy, Check } from "lucide-react";
 import { useToast } from "./Toast";
 import Tooltip from "./Tooltip";
@@ -11,6 +12,8 @@ import { destinationError } from "../lib/validate";
 
 export default function ShortenForm({ onShortened }: { onShortened: () => void }) {
   const toast = useToast();
+  const { user, setUser } = useAuth();
+  const locked = user?.emailVerified === false;
   const [url, setUrl] = useState("");
   const [alias, setAlias] = useState("");
   const [loading, setLoading] = useState(false);
@@ -35,7 +38,7 @@ export default function ShortenForm({ onShortened }: { onShortened: () => void }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (locked || !validate()) return;
     setLoading(true);
     setError("");
     setResult(null);
@@ -51,6 +54,10 @@ export default function ShortenForm({ onShortened }: { onShortened: () => void }
       onShortened();
       toast.success("Short link created");
     } catch (err) {
+      if (isUnverifiedError(err) && user) {
+        setUser({ ...user, emailVerified: false });
+        return;
+      }
       const message = err instanceof Error ? err.message : "Failed to shorten URL";
       setError(message);
       toast.error(message);
@@ -118,7 +125,8 @@ export default function ShortenForm({ onShortened }: { onShortened: () => void }
           onChange={(v) => { setExpiry(v); if (fieldErrors.expiry) setFieldErrors((f) => ({ ...f, expiry: undefined })); }}
         />
 
-        <button type="submit" className={`btn-primary ${styles.submitBtn}`} disabled={loading}>
+        <button type="submit" className={`btn-primary ${styles.submitBtn}`} disabled={loading || locked}
+          title={locked ? "Confirm your email to create links" : undefined}>
           {loading ? "Working…" : "Shorten link"}
         </button>
       </form>

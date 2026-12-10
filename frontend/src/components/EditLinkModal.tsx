@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import Modal from "./Modal";
 import ExpiryPicker, { expiryFromIso, resolveExpiry, type Expiry } from "./ExpiryPicker";
-import { updateUrl, type LinkItem, type LinkPatch } from "../lib/api";
+import { isUnverifiedError, updateUrl, type LinkItem, type LinkPatch } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { useToast } from "./Toast";
 import { destinationError } from "../lib/validate";
 import styles from "./LinkDialogs.module.css";
@@ -19,6 +20,7 @@ export default function EditLinkModal({
   onClose: () => void;
 }) {
   const toast = useToast();
+  const { user, setUser } = useAuth();
   const [destination, setDestination] = useState(link.originalUrl);
   const [initialExpiry] = useState<Expiry>(() => expiryFromIso(link.expiresAt));
   const [expiry, setExpiry] = useState<Expiry>(initialExpiry);
@@ -53,6 +55,7 @@ export default function EditLinkModal({
       toast.success("Link updated");
       close();
     } catch (err) {
+      if (isUnverifiedError(err) && user) setUser({ ...user, emailVerified: false });
       toast.error(err instanceof Error ? err.message : "Failed to update link");
       setSaving(false);
     }
