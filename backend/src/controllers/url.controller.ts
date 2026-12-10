@@ -12,7 +12,11 @@ import {
 } from "../services/url.service"
 import isValidUrl from "../utils/isValidUrl"
 import isValidAlias from "../utils/isValidAlias"
-import clickQueue from "../queues/click.queue"
+import { recordClick } from "../queues/click.queue"
+import getClientIp from "../utils/clientIp"
+
+// Browsers and most proxies handle ~8k, but 2048 is the de facto safe limit for links
+export const MAX_URL_LENGTH = 2048
 
 export const createShortUrl = async (req: Request, res: Response) => {
   try {
@@ -21,6 +25,16 @@ export const createShortUrl = async (req: Request, res: Response) => {
     if (!originalUrl) {
       return res.status(400).json({
         message: "originalUrl is required"
+      })
+    }
+
+    if (typeof originalUrl !== "string") {
+      return res.status(400).json({ message: "originalUrl must be a string" })
+    }
+
+    if (originalUrl.length > MAX_URL_LENGTH) {
+      return res.status(400).json({
+        message: `URL is too long (max ${MAX_URL_LENGTH} characters)`
       })
     }
 
@@ -36,10 +50,6 @@ export const createShortUrl = async (req: Request, res: Response) => {
         message:
           "Alias must be 3-20 characters and can contain letters, numbers, _ and -"
       })
-    }
-
-    if (typeof originalUrl !== "string") {
-      return res.status(400).json({ message: "originalUrl must be a string" })
     }
 
     const newUrl = await createShortUrlService(res.locals.userId, originalUrl, customAlias)
@@ -90,21 +100,13 @@ export const redirectToOriginalUrl = async (
     }
     
 
-    // Extract metadata
-    const ip =(req.headers["x-forwarded-for"] as string)?.split(",")[0] || 
-    req.ip
-    const userAgent = req.headers["user-agent"]
-    const referrer = req.headers["referer"]
-
     // Log click without blocking (or failing) the redirect
-    clickQueue
-      .add("log-click", {
-        urlId: url.id,
-        ip,
-        userAgent,
-        referrer: referrer || null,
-      })
-      .catch((err) => console.error("Failed to enqueue click:", err))
+    recordClick({
+      urlId: url.id,
+      ip: getClientIp(req),
+      userAgent: req.headers["user-agent"] || null,
+      referrer: req.headers["referer"] || null,
+    })
 
     return res.redirect(url.original_url)
   } catch (error: any) {

@@ -365,7 +365,7 @@ const invalidateCache = async (codes) => {
   redis.on("error", () => {})
   try {
     await redis.connect()
-    await redis.del(...codes)
+    await redis.del(...codes.map((c) => `url:${c}`)) // same key format as src/utils/cache.ts
   } catch {
     console.log("  (Redis not reachable; skipped cache invalidation. Cached redirects expire on their own.)")
   } finally {

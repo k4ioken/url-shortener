@@ -1,6 +1,6 @@
 import pool from "../config/db"
 import { encodeBase62, scramble } from "../utils/base62"
-import redis from "../config/redis"
+import { getCachedUrl, setCachedUrl, invalidateUrls } from "../utils/cache"
 import { parseUserAgent } from "../utils/userAgent"
 import { lookupCountry } from "../utils/geo"
 
@@ -56,12 +56,13 @@ export const createShortUrlService = async (
   throw new Error("Could not generate a unique short code")
 }
 
+// Redirect lookup: Redis cache first, Postgres on a miss or while Redis is down
 export const getOriginalUrlService = async (shortCode: string) => {
-  const cached = await redis.get(shortCode);
+  const cached = await getCachedUrl(shortCode)
 
   if (cached) {
     console.log("CACHE HIT");
-    return JSON.parse(cached);
+    return cached
   }
 
   const result = await pool.query(
@@ -78,15 +79,7 @@ export const getOriginalUrlService = async (shortCode: string) => {
     throw new Error("GONE")
   }
 
-  await redis.set(
-    shortCode,
-    JSON.stringify({
-      id: url.id,
-      original_url: url.original_url,
-    }),
-    "EX",
-    3600,
-  ); 
+  await setCachedUrl(shortCode, { id: url.id, original_url: url.original_url })
 
   return url
 }
@@ -373,8 +366,8 @@ export const deleteUrlService = async (id: number, userId: number) => {
     throw new Error("NOT_FOUND")
   }
   
-  // Invalidate Redis cache
-  await redis.del(result.rows[0].short_code);
+  // Invalidate the cached redirect (retried after reconnect if Redis is down)
+  await invalidateUrls([result.rows[0].short_code])
 
   return result.rows[0]
 }

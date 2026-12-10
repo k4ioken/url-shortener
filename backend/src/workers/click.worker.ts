@@ -1,5 +1,5 @@
 import { Worker } from "bullmq"
-import redis from "../config/redis"
+import { queueConnection } from "../config/redis"
 import { logClickService } from "../services/url.service"
 
 const clickWorker = new Worker(
@@ -10,8 +10,11 @@ const clickWorker = new Worker(
     await logClickService(urlId, ip, userAgent, referrer)
   },
   {
-    connection: redis
+    connection: queueConnection
   }
 )
 
-export default clickWorker
+// Connection problems are reported once by config/redis; avoid unhandled "error" events
+clickWorker.on("error", () => {})
+
+export default clickWorker

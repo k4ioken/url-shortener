@@ -7,6 +7,9 @@ import { Link2, Copy, Check } from "lucide-react";
 import { useToast } from "./Toast";
 import Tooltip from "./Tooltip";
 
+// Matches the backend limit in url.controller.ts
+const MAX_URL_LENGTH = 2048;
+
 export default function ShortenForm({ onShortened }: { onShortened: () => void }) {
   const toast = useToast();
   const [url, setUrl] = useState("");
@@ -22,6 +25,8 @@ export default function ShortenForm({ onShortened }: { onShortened: () => void }
     const value = url.trim();
     if (!value) {
       next.url = "Please enter a URL";
+    } else if (value.length > MAX_URL_LENGTH) {
+      next.url = `That URL is too long (max ${MAX_URL_LENGTH.toLocaleString()} characters)`;
     } else {
       try {
         const parsed = new URL(value);

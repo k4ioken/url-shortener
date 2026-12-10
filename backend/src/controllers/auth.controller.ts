@@ -10,7 +10,7 @@ import {
   createPasswordResetService,
   resetPasswordService,
 } from "../services/auth.service"
-import redis from "../config/redis"
+import { invalidateUrls } from "../utils/cache"
 import { setAuthCookie, clearAuthCookie, readCookie, verifyToken, COOKIE_NAME } from "../utils/authToken"
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -149,13 +149,8 @@ export const changePassword = async (req: Request, res: Response) => {
 export const deleteAccount = async (req: Request, res: Response) => {
   try {
     const codes = await deleteUserService(res.locals.userId, req.body?.password)
-    // Purge cached redirects so deleted links stop working immediately (best effort)
-    if (codes.length > 0) {
-      await Promise.race([
-        redis.del(...codes),
-        new Promise((resolve) => setTimeout(resolve, 2000)), // don't hang if Redis is down
-      ]).catch((e) => console.error("Cache purge failed:", e))
-    }
+    // Purge cached redirects so deleted links stop working immediately
+    await invalidateUrls(codes)
     clearAuthCookie(res)
     return res.status(200).json({ message: "Account deleted" })
   } catch (error: any) {
