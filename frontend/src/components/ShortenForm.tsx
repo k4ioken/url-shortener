@@ -6,9 +6,8 @@ import { shortenUrl } from "../lib/api";
 import { Link2, Copy, Check } from "lucide-react";
 import { useToast } from "./Toast";
 import Tooltip from "./Tooltip";
-
-// Matches the backend limit in url.controller.ts
-const MAX_URL_LENGTH = 2048;
+import ExpiryPicker, { resolveExpiry, type Expiry } from "./ExpiryPicker";
+import { destinationError } from "../lib/validate";
 
 export default function ShortenForm({ onShortened }: { onShortened: () => void }) {
   const toast = useToast();
@@ -18,23 +17,15 @@ export default function ShortenForm({ onShortened }: { onShortened: () => void }
   const [error, setError] = useState("");
   const [result, setResult] = useState<{ shortUrl: string; shortCode: string } | null>(null);
   const [copied, setCopied] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<{ url?: string; alias?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<{ url?: string; alias?: string; expiry?: string }>({});
+  const [expiry, setExpiry] = useState<Expiry>({ kind: "never" });
 
   const validate = () => {
-    const next: { url?: string; alias?: string } = {};
-    const value = url.trim();
-    if (!value) {
-      next.url = "Please enter a URL";
-    } else if (value.length > MAX_URL_LENGTH) {
-      next.url = `That URL is too long (max ${MAX_URL_LENGTH.toLocaleString()} characters)`;
-    } else {
-      try {
-        const parsed = new URL(value);
-        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error();
-      } catch {
-        next.url = "Enter a full URL starting with http:// or https://";
-      }
-    }
+    const next: { url?: string; alias?: string; expiry?: string } = {};
+    const urlError = destinationError(url.trim());
+    if (urlError) next.url = urlError;
+    const resolved = resolveExpiry(expiry);
+    if ("error" in resolved) next.expiry = resolved.error;
     if (alias && !/^[a-zA-Z0-9_-]{3,20}$/.test(alias)) {
       next.alias = "3–20 letters, numbers, _ or -";
     }
@@ -51,10 +42,12 @@ export default function ShortenForm({ onShortened }: { onShortened: () => void }
     setCopied(false);
 
     try {
-      const data = await shortenUrl(url.trim(), alias || undefined);
+      const resolved = resolveExpiry(expiry);
+      const data = await shortenUrl(url.trim(), alias || undefined, "iso" in resolved ? resolved.iso : null);
       setResult(data);
       setUrl("");
       setAlias("");
+      setExpiry({ kind: "never" });
       onShortened();
       toast.success("Short link created");
     } catch (err) {
@@ -115,6 +108,15 @@ export default function ShortenForm({ onShortened }: { onShortened: () => void }
           />
           {fieldErrors.alias && <span id="alias-error" className={`${styles.fieldError} fade-in`}>{fieldErrors.alias}</span>}
         </div>
+
+        <ExpiryPicker
+          id="new-expiry"
+          label={<span id="new-expiry-label" className="eyebrow eyebrow-sage">Expires</span>}
+          classes={{ root: styles.expiryRow, lead: styles.expiryLead, input: styles.expiryInput, hint: styles.expiryHint, error: styles.expiryError }}
+          value={expiry}
+          error={fieldErrors.expiry}
+          onChange={(v) => { setExpiry(v); if (fieldErrors.expiry) setFieldErrors((f) => ({ ...f, expiry: undefined })); }}
+        />
 
         <button type="submit" className={`btn-primary ${styles.submitBtn}`} disabled={loading}>
           {loading ? "Working…" : "Shorten link"}

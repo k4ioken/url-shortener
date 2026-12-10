@@ -4,17 +4,20 @@ import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Copy, Check, ExternalLink, RefreshCw } from "lucide-react";
+import { ArrowLeft, Copy, Check, ExternalLink, RefreshCw, QrCode } from "lucide-react";
 import { getAnalytics, type AnalyticsData, type AnalyticsRange } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { useToast } from "../Toast";
 import Tooltip from "../Tooltip";
+import QrModal from "../QrModal";
+import StatusBadge, { linkStatus, relativeFromNow, formatDateTime } from "../StatusBadge";
 import RangeTabs from "./RangeTabs";
 import TimeSeriesChart from "./TimeSeriesChart";
 import BreakdownCard from "./BreakdownCard";
 import ClickLog from "./ClickLog";
 import styles from "./Analytics.module.css";
 import page from "./AnalyticsView.module.css";
+import { nf, relativeTime, Delta } from "./format";
 
 // The map pulls in d3-geo and the country shapes, so load it only when this page is opened.
 const WorldMap = dynamic(() => import("./WorldMap"), {
@@ -24,33 +27,6 @@ const WorldMap = dynamic(() => import("./WorldMap"), {
 
 const SHORT_BASE = process.env.NEXT_PUBLIC_SHORT_BASE_URL || "http://localhost:5000";
 const REFRESH_MS = 30_000;
-
-const nf = new Intl.NumberFormat();
-
-function relativeTime(iso: string | null) {
-  if (!iso) return "No clicks yet";
-  const secs = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
-  if (secs < 60) return "Just now";
-  const units: [number, string][] = [[60, "minute"], [3600, "hour"], [86400, "day"]];
-  let best: [number, string] = [1, "second"];
-  for (const u of units) if (secs >= u[0]) best = u;
-  const n = Math.floor(secs / best[0]);
-  return `${n} ${best[1]}${n === 1 ? "" : "s"} ago`;
-}
-
-function Delta({ current, previous }: { current: number; previous: number | null }) {
-  if (previous === null) return null;
-  if (previous === 0) {
-    return current > 0 ? <span className={`${styles.statSub} ${styles.up}`}>New activity</span> : <span className={styles.statSub}>No change</span>;
-  }
-  const pct = Math.round(((current - previous) / previous) * 100);
-  if (pct === 0) return <span className={styles.statSub}>No change vs previous</span>;
-  return (
-    <span className={`${styles.statSub} ${pct > 0 ? styles.up : styles.down}`}>
-      {pct > 0 ? "▲" : "▼"} {Math.abs(pct)}% vs previous
-    </span>
-  );
-}
 
 export default function AnalyticsView({ shortCode }: { shortCode: string }) {
   const router = useRouter();
@@ -62,6 +38,7 @@ export default function AnalyticsView({ shortCode }: { shortCode: string }) {
   const [status, setStatus] = useState<"loading" | "ready" | "notfound" | "error">("loading");
   const [reloadKey, setReloadKey] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [showQr, setShowQr] = useState(false);
 
   useEffect(() => {
     if (!authLoading && !user) router.replace("/login");
@@ -149,6 +126,7 @@ export default function AnalyticsView({ shortCode }: { shortCode: string }) {
 
   const topReferrer = data.referrers.find((r) => r.name !== "Direct / unknown") ?? data.referrers[0];
   const topCountry = data.countries[0];
+  const linkState = linkStatus(data.enabled, data.expiresAt);
 
   return (
     <main className={`${page.wrap} page-enter`}>
@@ -157,7 +135,15 @@ export default function AnalyticsView({ shortCode }: { shortCode: string }) {
       <header className={page.head}>
         <div className={page.headText}>
           <span className="eyebrow">Link analytics</span>
-          <h1 className={page.title}>/{data.shortCode}</h1>
+          <div className={page.titleRow}>
+            <h1 className={page.title}>/{data.shortCode}</h1>
+            <StatusBadge status={linkState} />
+          </div>
+          {data.expiresAt && linkState !== "disabled" && (
+            <p className={page.expiry}>
+              {linkState === "expired" ? "Expired" : "Expires"} {relativeFromNow(data.expiresAt)} · {formatDateTime(data.expiresAt)}
+            </p>
+          )}
           <Tooltip content={data.originalUrl} block side="bottom">
             <a href={data.originalUrl} target="_blank" rel="noreferrer" className={page.dest}>
               {data.originalUrl} <ExternalLink size={13} aria-hidden="true" />
@@ -168,6 +154,11 @@ export default function AnalyticsView({ shortCode }: { shortCode: string }) {
           <Tooltip content={copied ? "Copied!" : `Copy ${shortUrl}`}>
             <button className="btn-secondary btn-sm" onClick={copy}>
               {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />} Copy link
+            </button>
+          </Tooltip>
+          <Tooltip content="Show a QR code for this link">
+            <button className="btn-secondary btn-sm" onClick={() => setShowQr(true)}>
+              <QrCode size={14} aria-hidden="true" /> QR code
             </button>
           </Tooltip>
           <RangeTabs value={range} onChange={setRange} />
@@ -234,6 +225,15 @@ export default function AnalyticsView({ shortCode }: { shortCode: string }) {
       </div>
 
       <ClickLog shortCode={data.shortCode} refreshKey={reloadKey} />
+
+      {showQr && (
+        <QrModal
+          shortCode={data.shortCode}
+          shortUrl={shortUrl}
+          inactive={linkState === "disabled" ? "This link is disabled, so the code won't redirect until you enable it." : linkState === "expired" ? "This link has expired, so the code won't redirect." : undefined}
+          onClose={() => setShowQr(false)}
+        />
+      )}
     </main>
   );
 }

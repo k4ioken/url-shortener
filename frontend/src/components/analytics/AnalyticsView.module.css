@@ -37,6 +37,23 @@
   overflow-wrap: anywhere;
 }
 
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+}
+
+.titleRow .title {
+  margin-bottom: 0.4rem;
+}
+
+.expiry {
+  margin-bottom: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--sage);
+}
+
 .dest {
   display: inline-flex;
   align-items: center;

@@ -24,6 +24,61 @@
   min-width: 0;
 }
 
+/* Second row under URL / alias / button; row gap leaves room for the inline errors above it */
+.form {
+  row-gap: 1.75rem;
+}
+
+/* Expiry row reuses the form's columns: label + presets under the URL field,
+   date field and helper text under the alias field. */
+.expiryRow {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: 0.45rem;
+}
+
+.expiryLead {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  min-width: 0;
+}
+
+/* Fixed label width so the hint below can line up with the preset chips */
+.expiryLead > :global(.eyebrow) {
+  flex-shrink: 0;
+  width: 4.75rem;
+  margin: 0;
+}
+
+/* .expiryRow prefix outranks the picker's own .expiryCustom sizing */
+.expiryRow .expiryInput {
+  grid-column: 2;
+  grid-row: 1;
+  max-width: none;
+  /* same height as the preset chips (2.6rem), so choosing Custom doesn't change the row */
+  height: 2.6rem;
+  padding-block: 0.35rem;
+}
+
+/* Hint sits under the chips; a date error sits under the date field */
+.expiryHint {
+  grid-column: 1;
+  grid-row: 2;
+  padding-left: calc(4.75rem + 0.9rem);
+}
+
+.expiryError {
+  grid-column: 2 / -1;
+  grid-row: 2;
+}
+
 .inputWrap {
   position: relative;
 }
@@ -80,7 +135,18 @@
 @media (max-width: 760px) {
   .form {
     grid-template-columns: 1fr;
+    row-gap: 1rem;
     padding-bottom: 1.25rem;
+  }
+  .expiryRow {
+    grid-row: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+  }
+  .expiryHint {
+    padding-left: 0;
   }
   /* stacked layout: let the error take its own space instead of overlaying the next field */
   .fieldError {

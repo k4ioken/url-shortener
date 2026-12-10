@@ -33,7 +33,8 @@ export default function Header() {
           {user && (
             <>
               <Link href="/#shorten" className={styles.link}>Shorten</Link>
-              <Link href="/#analytics" className={styles.link}>Telemetry</Link>
+              <Link href="/#analytics" className={styles.link}>Links</Link>
+              <Link href="/analytics" className={styles.link}>Analytics</Link>
               <Link href="/settings" className={styles.link}>Settings</Link>
             </>
           )}

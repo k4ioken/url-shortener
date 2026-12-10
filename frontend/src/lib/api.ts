@@ -48,10 +48,42 @@ export const resetPassword = (token: string, password: string): Promise<{ user: 
   request('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) }, 'Failed to reset password');
 
 // --- links
-export const shortenUrl = (originalUrl: string, customAlias?: string) =>
-  request('/shorten', { method: 'POST', body: JSON.stringify({ originalUrl, customAlias }) }, 'Failed to shorten URL');
+export const shortenUrl = (originalUrl: string, customAlias?: string, expiresAt?: string | null) =>
+  request('/shorten', { method: 'POST', body: JSON.stringify({ originalUrl, customAlias, expiresAt }) }, 'Failed to shorten URL');
 
-export const getUrls = () => request('/urls', undefined, 'Failed to fetch URLs');
+export type LinkStatus = 'active' | 'disabled' | 'expired';
+export type LinkFilter = 'all' | LinkStatus;
+export type LinkSort = 'newest' | 'oldest' | 'clicks' | 'recent' | 'alias';
+
+export type LinkItem = {
+  id: number;
+  shortCode: string;
+  originalUrl: string;
+  createdAt: string;
+  expiresAt: string | null;
+  enabled: boolean;
+  status: LinkStatus;
+  clickCount: number;
+  lastClick: string | null;
+};
+
+export type LinkSummary = { links: number; clicks: number; active: number; disabled: number; expired: number };
+
+export type LinkPage = { data: LinkItem[]; page: number; pageSize: number; total: number; summary: LinkSummary };
+
+export type LinkQuery = { q?: string; status?: LinkFilter; sort?: LinkSort; page?: number; pageSize?: number };
+
+export const getUrls = (query: LinkQuery = {}): Promise<LinkPage> => {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== '') params.set(k, String(v));
+  const qs = params.toString();
+  return request(`/urls${qs ? `?${qs}` : ''}`, undefined, 'Failed to fetch URLs');
+};
+
+export type LinkPatch = { originalUrl?: string; enabled?: boolean; expiresAt?: string | null };
+
+export const updateUrl = (id: number, patch: LinkPatch): Promise<{ data: LinkItem }> =>
+  request(`/urls/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }, 'Failed to update link');
 
 export const deleteUrl = (id: number) => request(`/urls/${id}`, { method: 'DELETE' }, 'Failed to delete URL');
 
@@ -59,10 +91,7 @@ export type AnalyticsRange = '24h' | '7d' | '30d' | '90d' | 'all';
 
 export type Counted = { name: string; count: number };
 
-export type AnalyticsData = {
-  shortCode: string;
-  originalUrl: string;
-  createdAt: string;
+export type AnalyticsStats = {
   range: AnalyticsRange;
   bucket: 'hour' | 'day';
   totalClicks: number;
@@ -78,6 +107,22 @@ export type AnalyticsData = {
   countries: { code: string; name: string; count: number }[];
   unknownCountry: number;
 };
+
+export type AnalyticsData = AnalyticsStats & {
+  shortCode: string;
+  originalUrl: string;
+  createdAt: string;
+  enabled: boolean;
+  expiresAt: string | null;
+};
+
+export type OverviewData = AnalyticsStats & {
+  linkCount: number;
+  topLinks: { shortCode: string; originalUrl: string; count: number }[];
+};
+
+export const getOverview = (range: AnalyticsRange = '7d'): Promise<{ data: OverviewData }> =>
+  request(`/analytics?range=${range}`, undefined, 'Failed to fetch analytics');
 
 export type ClickRow = {
   id: number;

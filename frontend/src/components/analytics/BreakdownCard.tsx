@@ -1,6 +1,7 @@
+import Link from "next/link";
 import styles from "./Analytics.module.css";
 
-type Item = { name: string; count: number; code?: string };
+type Item = { name: string; count: number; code?: string; href?: string; title?: string };
 
 export default function BreakdownCard({
   title,
@@ -31,9 +32,9 @@ export default function BreakdownCard({
             const pct = total > 0 ? Math.round((item.count / total) * 100) : 0;
             return (
               <li key={item.name} className={styles.barRow}>
-                <span className={styles.barName} title={item.name}>
+                <span className={styles.barName} title={item.title ?? item.name}>
                   {item.code && <span className={styles.code} aria-hidden="true">{item.code}</span>}
-                  {item.name}
+                  {item.href ? <Link href={item.href} className={styles.barLink}>{item.name}</Link> : item.name}
                 </span>
                 <span className={styles.barValue}>
                   {item.count.toLocaleString()} <span className={styles.muted}>· {pct}%</span>

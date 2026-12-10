@@ -197,6 +197,17 @@
   white-space: nowrap;
 }
 
+.barLink {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  color: var(--signal-cyan);
+}
+
+.barLink:hover {
+  text-decoration: underline;
+}
+
 .barValue {
   font-family: var(--font-mono), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;

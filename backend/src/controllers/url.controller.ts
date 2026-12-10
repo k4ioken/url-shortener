@@ -8,8 +8,16 @@ import {
   ANALYTICS_RANGES,
   AnalyticsRange,
   getOriginalUrlService,
-  deleteUrlService
+  deleteUrlService,
+  updateUrlService,
+  getAccountAnalyticsService,
+  LINK_STATUSES,
+  LINK_SORTS,
+  type LinkStatus,
+  type LinkSort,
+  type LinkPatch,
 } from "../services/url.service"
+import parseExpiresAt from "../utils/parseExpiresAt"
 import isValidUrl from "../utils/isValidUrl"
 import isValidAlias from "../utils/isValidAlias"
 import { recordClick } from "../queues/click.queue"
@@ -18,30 +26,26 @@ import getClientIp from "../utils/clientIp"
 // Browsers and most proxies handle ~8k, but 2048 is the de facto safe limit for links
 export const MAX_URL_LENGTH = 2048
 
+// Shared by create and edit: returns an error message, or null when the URL is fine
+const destinationError = (originalUrl: unknown): string | null => {
+  if (!originalUrl) return "originalUrl is required"
+  if (typeof originalUrl !== "string") return "originalUrl must be a string"
+  if (originalUrl.length > MAX_URL_LENGTH) return `URL is too long (max ${MAX_URL_LENGTH} characters)`
+  if (!isValidUrl(originalUrl)) return "Please provide a valid URL including http:// or https://"
+  return null
+}
+
 export const createShortUrl = async (req: Request, res: Response) => {
   try {
-    const { originalUrl, customAlias } = req.body
-
-    if (!originalUrl) {
-      return res.status(400).json({
-        message: "originalUrl is required"
-      })
+    const { originalUrl, customAlias } = req.body ?? {}
+    const expiry = parseExpiresAt(req.body?.expiresAt)
+    if (!expiry.ok) {
+      return res.status(400).json({ message: expiry.message })
     }
 
-    if (typeof originalUrl !== "string") {
-      return res.status(400).json({ message: "originalUrl must be a string" })
-    }
-
-    if (originalUrl.length > MAX_URL_LENGTH) {
-      return res.status(400).json({
-        message: `URL is too long (max ${MAX_URL_LENGTH} characters)`
-      })
-    }
-
-    if (!isValidUrl(originalUrl)) {
-      return res.status(400).json({
-        message: "Please provide a valid URL including http:// or https://"
-      })
+    const urlError = destinationError(originalUrl)
+    if (urlError) {
+      return res.status(400).json({ message: urlError })
     }
 
     // Validate alias if provided
@@ -52,7 +56,7 @@ export const createShortUrl = async (req: Request, res: Response) => {
       })
     }
 
-    const newUrl = await createShortUrlService(res.locals.userId, originalUrl, customAlias)
+    const newUrl = await createShortUrlService(res.locals.userId, originalUrl, customAlias, expiry.value ?? null)
     const baseUrl = (process.env.BASE_URL || `http://localhost:${process.env.PORT || 5000}`).replace(/\/+$/, "")
     return res.status(201).json({
       message: "Short URL created successfully",
@@ -75,15 +79,21 @@ export const createShortUrl = async (req: Request, res: Response) => {
 }
 
 // Browsers hitting a dead short link get a friendly page; API clients keep the JSON error.
-const sendUnavailable = (req: Request, res: Response, reason: "notfound" | "gone") => {
-  const status = reason === "gone" ? 410 : 404
+type Unavailable = "notfound" | "gone" | "disabled" | "expired"
+const UNAVAILABLE: Record<Unavailable, { status: number; message: string }> = {
+  notfound: { status: 404, message: "Short URL not found" },
+  gone: { status: 410, message: "Short URL is gone" },
+  disabled: { status: 403, message: "Short URL is disabled" },
+  expired: { status: 410, message: "Short URL has expired" },
+}
+
+const sendUnavailable = (req: Request, res: Response, reason: Unavailable) => {
+  const { status, message } = UNAVAILABLE[reason]
   if (req.accepts(["json", "html"]) === "html") {
     const frontend = (process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/+$/, "")
     return res.redirect(`${frontend}/link-unavailable?reason=${reason}`)
   }
-  return res.status(status).json({
-    message: reason === "gone" ? "Short URL is gone" : "Short URL not found"
-  })
+  return res.status(status).json({ message })
 }
 
 export const redirectToOriginalUrl = async (
@@ -110,9 +120,9 @@ export const redirectToOriginalUrl = async (
 
     return res.redirect(url.original_url)
   } catch (error: any) {
-    if (error.message === "GONE") {
-      return sendUnavailable(req, res, "gone")
-    }
+    if (error.message === "GONE") return sendUnavailable(req, res, "gone")
+    if (error.message === "DISABLED") return sendUnavailable(req, res, "disabled")
+    if (error.message === "EXPIRED") return sendUnavailable(req, res, "expired")
 
     console.error("Error redirecting URL:", error)
     return res.status(500).json({
@@ -184,19 +194,81 @@ export const exportClicksCsv = async (req: Request<{ shortCode: string }>, res: 
   }
 }
 
+const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
+  allowed.includes(value as T) ? (value as T) : fallback
+
 export const getAllUrls = async (req: Request, res: Response) => {
   try {
-    const urls = await getAllUrlsService(res.locals.userId)
+    const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 200) : ""
+    const status = pick<LinkStatus>(req.query.status, LINK_STATUSES, "all")
+    const sort = pick<LinkSort>(req.query.sort, LINK_SORTS, "newest")
+    const page = Math.max(1, parseInt(String(req.query.page ?? "1"), 10) || 1)
+    const pageSize = Math.min(100, Math.max(1, parseInt(String(req.query.pageSize ?? "10"), 10) || 10))
+
+    const result = await getAllUrlsService(res.locals.userId, { q, status, sort, page, pageSize })
 
     return res.status(200).json({
       message: "URLs fetched successfully",
-      data: urls
+      data: result.items,
+      page: result.page,
+      pageSize: result.pageSize,
+      total: result.total,
+      summary: result.summary,
     })
   } catch (error) {
     console.error("Error fetching URLs:", error)
     return res.status(500).json({
       message: "Internal server error"
     })
+  }
+}
+
+export const updateUrl = async (req: Request<{ id: string }>, res: Response) => {
+  try {
+    const id = parseInt(req.params.id, 10)
+    if (isNaN(id)) return res.status(400).json({ message: "Invalid URL id" })
+
+    const body = req.body ?? {}
+    const patch: LinkPatch = {}
+
+    if (body.originalUrl !== undefined) {
+      const urlError = destinationError(body.originalUrl)
+      if (urlError) return res.status(400).json({ message: urlError })
+      patch.originalUrl = body.originalUrl
+    }
+    if (body.enabled !== undefined) {
+      if (typeof body.enabled !== "boolean") return res.status(400).json({ message: "enabled must be true or false" })
+      patch.enabled = body.enabled
+    }
+    const expiry = parseExpiresAt(body.expiresAt)
+    if (!expiry.ok) return res.status(400).json({ message: expiry.message })
+    if (expiry.value !== undefined) patch.expiresAt = expiry.value
+
+    const link = await updateUrlService(id, res.locals.userId, patch)
+    return res.status(200).json({ message: "Link updated", data: link })
+  } catch (error: any) {
+    if (error.message === "NOTHING_TO_UPDATE") {
+      return res.status(400).json({ message: "Nothing to update" })
+    }
+    if (error.message === "NOT_FOUND") {
+      return res.status(404).json({ message: "Link not found" })
+    }
+    console.error("Error updating URL:", error)
+    return res.status(500).json({ message: "Internal server error" })
+  }
+}
+
+export const getAccountAnalytics = async (req: Request, res: Response) => {
+  try {
+    const range = String(req.query.range ?? "7d") as AnalyticsRange
+    if (!ANALYTICS_RANGES.includes(range)) {
+      return res.status(400).json({ message: `range must be one of ${ANALYTICS_RANGES.join(", ")}` })
+    }
+    const data = await getAccountAnalyticsService(res.locals.userId, range)
+    return res.status(200).json({ message: "Analytics fetched successfully", data })
+  } catch (error) {
+    console.error("Error fetching account analytics:", error)
+    return res.status(500).json({ message: "Internal server error" })
   }
 }
 

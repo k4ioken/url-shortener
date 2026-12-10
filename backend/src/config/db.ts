@@ -60,6 +60,13 @@ export const initDb = async () => {
       CREATE INDEX IF NOT EXISTS idx_urls_user_id ON urls(user_id);
     `);
 
+    // Link lifecycle: is_active = false means deleted; is_enabled is the owner's on/off
+    // switch; expires_at (UTC wall-clock, like the other timestamps) ends redirects.
+    await pool.query(`
+      ALTER TABLE urls ADD COLUMN IF NOT EXISTS expires_at TIMESTAMP;
+      ALTER TABLE urls ADD COLUMN IF NOT EXISTS is_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+    `);
+
     // Ensure all critical indexes exist for performance optimization
     await pool.query(`
       CREATE UNIQUE INDEX IF NOT EXISTS idx_urls_short_code ON urls(short_code);
