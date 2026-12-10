@@ -6,8 +6,13 @@
 }
 
 /* ---------- brand panel ---------- */
+/* Exactly one viewport tall and pinned under the header, so its content stays put
+   when the form panel grows (signup fields) and makes the grid row taller. */
 .brand {
-  position: relative;
+  position: sticky;
+  top: 72px;
+  align-self: start;
+  height: calc(100vh - 72px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -108,11 +113,13 @@
 }
 
 /* ---------- form panel ---------- */
+/* Anchored to the top rather than centered: switching modes or showing the
+   strength meter changes the card's height, and centering would move the tabs. */
 .panel {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 3rem 1.5rem;
+  padding: clamp(2.5rem, 12vh, 7rem) 1.5rem 3rem;
 }
 
 .card {
@@ -296,6 +303,10 @@
 .s3 { background: var(--signal-cyan); }
 .s4 { background: var(--signal-blue); }
 
+.strengthIdle .strengthLabel {
+  visibility: hidden;
+}
+
 .strengthLabel {
   min-width: 4.5rem;
   text-align: right;
@@ -384,6 +395,30 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 1rem;
+}
+
+/* ---------- no scrollbar on the auth page ----------
+   The signup form can be a little taller than short windows. Keep it scrollable
+   (wheel, touch, keyboard) but never show a bar or reserve its gutter. */
+:global(html):has(.page) {
+  scrollbar-width: none;
+}
+
+:global(html):has(.page)::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---------- short windows: tighten vertical rhythm so signup fits ---------- */
+@media (max-height: 820px) and (min-width: 901px) {
+  .panel { padding-top: clamp(1.25rem, 5vh, 2.5rem); padding-bottom: 1.5rem; }
+  .tabs { margin-bottom: 1.25rem; }
+  .title { font-size: 2rem; margin-bottom: 0.25rem; }
+  .subtitle { margin-bottom: 1.25rem; }
+  .form { gap: 0.85rem; }
+  .strength { margin-top: 0.45rem; }
+  .submit { margin-top: 0.25rem; }
+  .switch { margin-top: 1.25rem; }
+  .divider { margin: 1.1rem 0; }
 }
 
 /* ---------- responsive ---------- */

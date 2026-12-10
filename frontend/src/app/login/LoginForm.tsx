@@ -197,8 +197,9 @@ export default function LoginForm({ initialMode = "signin" }: { initialMode?: Mo
                 </span>
               </div>
               {errors.password && <span id="password-error" className={`${styles.fieldError} fade-in`}>{errors.password}</span>}
-              {isSignup && password.length > 0 && (
-                <div className={styles.strength} aria-live="polite">
+              {/* Always rendered in signup mode so the first keystroke doesn't push the form down */}
+              {isSignup && (
+                <div className={`${styles.strength} ${password ? "" : styles.strengthIdle}`} aria-live="polite">
                   <div className={styles.meter}>
                     {[1, 2, 3, 4].map((n) => (
                       <span key={n} className={`${styles.seg} ${strength.score >= n ? styles[`s${strength.score}`] : ""}`} />

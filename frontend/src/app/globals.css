@@ -157,6 +157,8 @@
 }
 
 html {
+  /* Reserve the scrollbar's width so pages don't shift sideways when content starts or stops overflowing */
+  scrollbar-gutter: stable;
   scroll-behavior: smooth;
   scroll-padding-top: 88px; /* clear the sticky header on anchor jumps */
 }
